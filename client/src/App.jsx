@@ -81,7 +81,6 @@ export default function App() {
   });
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [backendStatus, setBackendStatus] = useState("checking"); // "online" | "waking" | "offline"
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedDishes, setSelectedDishes] = useState({});
@@ -141,16 +140,14 @@ export default function App() {
 
     const ct = tokenRes.headers.get("content-type") || "";
     if (!tokenRes.ok || !ct.includes("application/json")) {
-      setBackendStatus("offline");
       const errBody = await tokenRes.text();
       throw new Error(
-        errBody || "Backend on port 5000 is not responding with JSON."
+        errBody || "Backend is not responding with JSON."
       );
     }
 
     const { token } = await tokenRes.json();
     localStorage.setItem("twiggy_token", token);
-    setBackendStatus("online");
     return token;
   }
 
@@ -230,35 +227,7 @@ export default function App() {
   }, [activeOrder?.order_id, activeOrder?._id, activeOrder?.status]);
 
   useEffect(() => {
-    let active = true;
-    async function checkHealth() {
-      const wakeTimer = setTimeout(() => {
-        if (active) {
-          setBackendStatus((prev) => (prev === "online" ? "online" : "waking"));
-        }
-      }, 2000);
-
-      try {
-        const res = await fetch(`${API_BASE}/api/health`);
-        clearTimeout(wakeTimer);
-        const ct = res.headers.get("content-type") || "";
-        if (active) {
-          setBackendStatus(
-            res.ok && ct.includes("application/json") ? "online" : "offline"
-          );
-        }
-      } catch {
-        clearTimeout(wakeTimer);
-        if (active) setBackendStatus("offline");
-      }
-    }
-    checkHealth();
     refreshCart();
-    const id = setInterval(checkHealth, 12000);
-    return () => {
-      active = false;
-      clearInterval(id);
-    };
   }, []);
 
   async function sendMessage(textOverride, prefsOverride, forceNewToken = false) {
@@ -511,7 +480,6 @@ export default function App() {
     sendMessage(prompt, cleanPrefs, true);
   }
 
-  const backendUp = backendStatus === "online";
   const cartCount =
     cart.items?.reduce((sum, i) => sum + (i.quantity || 1), 0) || 0;
   const selectedTotalQty = Object.values(selectedDishes).reduce(
@@ -551,23 +519,6 @@ export default function App() {
           >
             {"\u2715"}
           </button>
-        </div>
-
-        <div
-          className={`status-pill ${
-            backendUp
-              ? "online"
-              : backendStatus === "waking"
-              ? "waking"
-              : "offline"
-          }`}
-        >
-          <span className="status-dot" />
-          {backendStatus === "online"
-            ? "Backend online"
-            : backendStatus === "waking"
-            ? "Waking up Genie server..."
-            : "Backend offline (Start server.js)"}
         </div>
 
         <form className="panel" onSubmit={handleApplyPreferences}>
@@ -641,13 +592,6 @@ export default function App() {
       </aside>
 
       <main className="chat-main">
-        {backendStatus === "waking" && (
-          <div className="cold-start-banner">
-            Waking up Genie server... Render free tier can take a few seconds on
-            first request.
-          </div>
-        )}
-
         <header className="chat-header">
           <div className="header-info">
             <button
@@ -679,10 +623,6 @@ export default function App() {
             >
               {"\uD83D\uDED2"} Cart ({cartCount})
             </button>
-            <div
-              className={`header-dot ${backendUp ? "online" : "offline"}`}
-              title={backendUp ? "Online" : "Offline"}
-            />
           </div>
         </header>
 
@@ -984,59 +924,14 @@ export default function App() {
                     {cart.delivery_fee}
                   </span>
                 </div>
-                <div className="cart-grand">
-                  <span>Total</span>
-                  <span>
+                <div className="cart-total-row">
+                  <strong>Total</strong>
+                  <strong>
                     {"\u20B9"}
                     {cart.total}
-                  </span>
+                  </strong>
                 </div>
               </div>
-
-              <button
-                className="add-more-btn"
-                disabled={loading}
-                onClick={() => {
-                  setCartOpen(false);
-                  sendMessage("Show me more dishes from this restaurant menu");
-                }}
-              >
-                + Add more items
-              </button>
-
-              <button
-                className="clear-btn"
-                style={{
-                  color: "#0f172a",
-                  borderColor: "#cbd5e1",
-                  background: "#f8fafc",
-                }}
-                disabled={loading}
-                onClick={() => {
-                  setCartOpen(false);
-                  sendMessage("Preview my order");
-                }}
-              >
-                Preview Order
-              </button>
-
-              <button
-                className="submit-prefs-btn"
-                disabled={loading}
-                onClick={() => {
-                  setCartOpen(false);
-                  if (cart.total > 2000) {
-                    sendMessage(
-                      `Preview my order and confirm high value total of ₹${cart.total}, then place the order.`
-                    );
-                  } else {
-                    sendMessage("Preview my order and place the order now.");
-                  }
-                }}
-              >
-                Place Order ({"\u20B9"}
-                {cart.total})
-              </button>
             </>
           )}
         </aside>
