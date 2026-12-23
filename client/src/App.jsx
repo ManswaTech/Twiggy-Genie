@@ -335,8 +335,10 @@ export default function App() {
           const list = Array.isArray(result)
             ? result
             : result.dishes || result.menu || [];
-          list.slice(0, 6).forEach((d) => {
-            if (d?.name) {
+          const seen = new Set();
+          list.forEach((d) => {
+            if (d?.name && !seen.has(d.name) && dishCards.length < 6) {
+              seen.add(d.name);
               dishCards.push({
                 kind: "dish",
                 title: d.name,
